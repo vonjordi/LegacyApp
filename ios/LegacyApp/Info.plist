@@ -7,7 +7,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
 	<key>CFBundleDisplayName</key>
-	<string>LegacyApp</string>
+	<string>LetterLegacy</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -28,14 +28,27 @@
 	<true/>
 	<key>NSAppTransportSecurity</key>
 	<dict>
-	  <!-- Do not change NSAllowsArbitraryLoads to true, or you will risk app rejection! -->
 		<key>NSAllowsArbitraryLoads</key>
 		<false/>
 		<key>NSAllowsLocalNetworking</key>
 		<true/>
 	</dict>
+	<key>NSFaceIDUsageDescription</key>
+	<string>Use Face ID to quickly and securely sign in to LetterLegacy.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>LetterLegacy uses speech recognition to let you dictate your stories.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>LetterLegacy needs microphone access for voice dictation.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>LetterLegacy needs access to your photo library to add images to your stories.</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>LetterLegacy needs permission to save images to your photo library.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>LetterLegacy needs camera access to take photos for your stories.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string></string>
+	<string>LetterLegacy may use your location to tag where your stories were written.</string>
+	<key>RCTNewArchEnabled</key>
+	<true/>
 	<key>UILaunchStoryboardName</key>
 	<string>LaunchScreen</string>
 	<key>UIRequiredDeviceCapabilities</key>
@@ -48,6 +61,12 @@
 		<string>UIInterfaceOrientationLandscapeLeft</string>
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
+	<key>UIAppFonts</key>
+	<array>
+		<string>Ionicons.ttf</string>
+	</array>
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
 	<key>UIViewControllerBasedStatusBarAppearance</key>
 	<false/>
 </dict>

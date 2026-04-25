@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Text, StyleSheet } from 'react-native';
+import { View, Text, Image, StyleSheet } from 'react-native';
 import { Template } from '../../types';
 import { colors, spacing, typography } from '../../theme';
 import Card from '../common/Card';
@@ -18,13 +18,20 @@ const TemplateCard = ({ template, onPress }: TemplateCardProps) => {
 
   return (
     <Card onPress={onPress} style={styles.card}>
-      {/* Color scheme preview */}
+      {/* Template image preview */}
       <View
         style={[
           styles.colorPreview,
           { backgroundColor: template.colorScheme.background },
         ]}
       >
+        {template.image && (
+          <Image
+            source={template.image}
+            style={styles.templateImage}
+            resizeMode="cover"
+          />
+        )}
         <View
           style={[
             styles.colorAccent,
@@ -77,9 +84,14 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   colorPreview: {
-    height: 80,
+    height: 120,
     width: '100%',
     position: 'relative',
+    overflow: 'hidden',
+  },
+  templateImage: {
+    width: '100%',
+    height: '100%',
   },
   colorAccent: {
     position: 'absolute',

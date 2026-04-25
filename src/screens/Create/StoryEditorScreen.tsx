@@ -1,12 +1,13 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
   View,
   Text,
   StyleSheet,
   TextInput,
   ScrollView,
-  TouchableOpacity,
   Alert,
+  KeyboardAvoidingView,
+  Platform,
 } from 'react-native';
 import { useRoute, useNavigation } from '@react-navigation/native';
 import { RouteProp } from '@react-navigation/native';
@@ -16,6 +17,7 @@ import { useStories } from '../../context/StoryContext';
 import { Template, StoryStatus } from '../../types';
 import { colors, spacing, typography } from '../../theme';
 import Button from '../../components/common/Button';
+import DictationButton from '../../components/common/DictationButton';
 import { getTemplateById } from '../../services/templateService';
 
 type RouteType = RouteProp<CreateStackParamList, 'StoryEditor'>;
@@ -32,6 +34,26 @@ const StoryEditorScreen = () => {
   const [content, setContent] = useState(story?.content || '');
   const [currentSectionIndex, setCurrentSectionIndex] = useState(0);
   const [saving, setSaving] = useState(false);
+
+  // Dictation: snapshot of content before the current dictation session started
+  const baseContentRef = useRef('');
+  const contentRef = useRef(content);
+
+  useEffect(() => {
+    contentRef.current = content;
+  }, [content]);
+
+  const handleDictationStart = useCallback(() => {
+    // Capture what's in the editor right now as the base
+    baseContentRef.current = contentRef.current;
+  }, []);
+
+  const handleDictationUpdate = useCallback((fullSessionText: string) => {
+    // Replace (not append) the dictated portion each time
+    const base = baseContentRef.current;
+    const separator = base && !base.endsWith(' ') && !base.endsWith('\n') ? ' ' : '';
+    setContent(base + separator + fullSessionText);
+  }, []);
 
   useEffect(() => {
     if (templateId) {
@@ -102,7 +124,10 @@ const StoryEditorScreen = () => {
   const canGoPrevious = currentSectionIndex > 0;
 
   return (
-    <View style={styles.container}>
+    <KeyboardAvoidingView
+      style={styles.container}
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+    >
       {/* Header with progress */}
       {template && (
         <View style={styles.header}>
@@ -127,7 +152,11 @@ const StoryEditorScreen = () => {
         </View>
       )}
 
-      <ScrollView style={styles.content}>
+      <ScrollView
+        style={styles.content}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="interactive"
+      >
         {/* Current section and prompts */}
         {currentSection && (
           <View style={styles.section}>
@@ -181,6 +210,12 @@ const StoryEditorScreen = () => {
         </Text>
       </ScrollView>
 
+      {/* Dictation toolbar — always visible, outside scroll */}
+      <DictationButton
+        onDictationStart={handleDictationStart}
+        onDictationUpdate={handleDictationUpdate}
+      />
+
       {/* Bottom actions */}
       <View style={styles.actions}>
         <View style={styles.navigationButtons}>
@@ -220,7 +255,7 @@ const StoryEditorScreen = () => {
           />
         </View>
       </View>
-    </View>
+    </KeyboardAvoidingView>
   );
 };
 

@@ -7,6 +7,20 @@ import {
 import { colorSchemes } from '../theme/colors';
 
 // ============================================
+// TEMPLATE IMAGES
+// ============================================
+
+const templateImages = {
+  life_story: require('../assets/images/template_life_story.png'),
+  children_letter: require('../assets/images/template_children_letter.png'),
+  family_traditions: require('../assets/images/template_family_traditions.png'),
+  career_journey: require('../assets/images/template_career_journey.png'),
+  gratitude: require('../assets/images/template_gratitude.png'),
+  advice_future: require('../assets/images/template_advice_future.png'),
+  blank_canvas: require('../assets/images/template_blank_canvas.png'),
+};
+
+// ============================================
 // TEMPLATE DATA
 // ============================================
 
@@ -20,6 +34,7 @@ const templates: Template[] = [
     colorScheme: colorSchemes[0], // Ocean
     estimatedTime: 75,
     isPremium: false,
+    image: templateImages.life_story,
     sections: [
       {
         id: 'section_001_01',
@@ -135,6 +150,7 @@ const templates: Template[] = [
     colorScheme: colorSchemes[1], // Sunset
     estimatedTime: 40,
     isPremium: false,
+    image: templateImages.children_letter,
     sections: [
       {
         id: 'section_002_01',
@@ -238,6 +254,7 @@ const templates: Template[] = [
     colorScheme: colorSchemes[2], // Forest
     estimatedTime: 50,
     isPremium: false,
+    image: templateImages.family_traditions,
     sections: [
       {
         id: 'section_003_01',
@@ -323,6 +340,7 @@ const templates: Template[] = [
     colorScheme: colorSchemes[1], // Sunset
     estimatedTime: 55,
     isPremium: false,
+    image: templateImages.career_journey,
     sections: [
       {
         id: 'section_004_01',
@@ -408,6 +426,7 @@ const templates: Template[] = [
     colorScheme: colorSchemes[0], // Ocean
     estimatedTime: 25,
     isPremium: false,
+    image: templateImages.gratitude,
     sections: [
       {
         id: 'section_005_01',
@@ -493,6 +512,7 @@ const templates: Template[] = [
     colorScheme: colorSchemes[2], // Forest
     estimatedTime: 35,
     isPremium: false,
+    image: templateImages.advice_future,
     sections: [
       {
         id: 'section_006_01',
@@ -578,6 +598,7 @@ const templates: Template[] = [
     colorScheme: colorSchemes[0], // Ocean (default)
     estimatedTime: 30,
     isPremium: false,
+    image: templateImages.blank_canvas,
     sections: [
       {
         id: 'section_007_01',

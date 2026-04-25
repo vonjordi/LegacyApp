@@ -10,14 +10,22 @@ import LibraryNavigator from './LibraryNavigator';
 import ProfileNavigator from './ProfileNavigator';
 
 // Placeholder for Legacy tab (Phase 3)
-import { View, Text, StyleSheet } from 'react-native';
+import { View, Text, Image, StyleSheet } from 'react-native';
 
 const LegacyPlaceholder = () => (
   <View style={styles.placeholder}>
-    <Text style={styles.placeholderText}>Legacy Access</Text>
+    <Text style={styles.placeholderText}>LetterLegacy Access</Text>
     <Text style={styles.placeholderSubtext}>Coming in Phase 3</Text>
   </View>
 );
+
+const tabIcons = {
+  home: require('../assets/images/tab_home.png'),
+  create: require('../assets/images/tab_plus.png'),
+  library: require('../assets/images/tab_library.png'),
+  legacy: require('../assets/images/tab_legacy.png'),
+  profile: require('../assets/images/tab_profile.png'),
+};
 
 const Tab = createBottomTabNavigator<MainTabParamList>();
 
@@ -32,13 +40,14 @@ const MainNavigator = () => {
           backgroundColor: colors.surface,
           borderTopColor: colors.border,
           borderTopWidth: 1,
-          paddingBottom: 5,
-          paddingTop: 5,
-          height: 60,
+          paddingBottom: 8,
+          paddingTop: 6,
+          height: 70,
         },
         tabBarLabelStyle: {
-          fontSize: 12,
+          fontSize: 11,
           fontWeight: '600',
+          marginTop: 2,
         },
       }}
     >
@@ -48,6 +57,9 @@ const MainNavigator = () => {
         options={{
           title: 'Dashboard',
           tabBarLabel: 'Home',
+          tabBarIcon: ({ color }) => (
+            <Image source={tabIcons.home} style={{ width: 24, height: 24, tintColor: color }} />
+          ),
         }}
       />
       <Tab.Screen
@@ -56,6 +68,9 @@ const MainNavigator = () => {
         options={{
           title: 'Create',
           tabBarLabel: 'Create',
+          tabBarIcon: ({ color }) => (
+            <Image source={tabIcons.create} style={{ width: 24, height: 24, tintColor: color }} />
+          ),
         }}
       />
       <Tab.Screen
@@ -64,14 +79,20 @@ const MainNavigator = () => {
         options={{
           title: 'Library',
           tabBarLabel: 'Library',
+          tabBarIcon: ({ color }) => (
+            <Image source={tabIcons.library} style={{ width: 24, height: 24, tintColor: color }} />
+          ),
         }}
       />
       <Tab.Screen
         name="LegacyTab"
         component={LegacyPlaceholder}
         options={{
-          title: 'Legacy',
-          tabBarLabel: 'Legacy',
+          title: 'LetterLegacy',
+          tabBarLabel: 'LetterLegacy',
+          tabBarIcon: ({ color }) => (
+            <Image source={tabIcons.legacy} style={{ width: 24, height: 24, tintColor: color }} />
+          ),
         }}
       />
       <Tab.Screen
@@ -80,6 +101,9 @@ const MainNavigator = () => {
         options={{
           title: 'Profile',
           tabBarLabel: 'Profile',
+          tabBarIcon: ({ color }) => (
+            <Image source={tabIcons.profile} style={{ width: 24, height: 24, tintColor: color }} />
+          ),
         }}
       />
     </Tab.Navigator>

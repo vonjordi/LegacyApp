@@ -5,6 +5,7 @@ import { colors } from '../theme';
 
 // Screens
 import ProfileHomeScreen from '../screens/Profile/ProfileHomeScreen';
+import EditProfileScreen from '../screens/Profile/EditProfileScreen';
 import SettingsScreen from '../screens/Profile/SettingsScreen';
 
 const Stack = createNativeStackNavigator<ProfileStackParamList>();
@@ -28,6 +29,13 @@ const ProfileNavigator = () => {
         component={ProfileHomeScreen}
         options={{
           title: 'Profile',
+        }}
+      />
+      <Stack.Screen
+        name="EditProfile"
+        component={EditProfileScreen}
+        options={{
+          title: 'Edit Profile',
         }}
       />
       <Stack.Screen

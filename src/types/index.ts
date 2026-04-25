@@ -7,6 +7,7 @@ export interface User {
   name: string;
   email: string;
   avatar?: string;
+  bio?: string;
   dateOfBirth?: Date;
   isPremium: boolean;
   createdAt: Date;
@@ -82,6 +83,7 @@ export interface Template {
   sections: TemplateSection[];
   estimatedTime: number; // minutes
   isPremium: boolean;
+  image?: any; // Image source from require() or URI
 }
 
 export interface TemplateSection {

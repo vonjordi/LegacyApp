@@ -83,5 +83,6 @@ export type LibraryStackParamList = {
 
 export type ProfileStackParamList = {
   ProfileHome: undefined;
+  EditProfile: undefined;
   Settings: undefined;
 };

@@ -1,0 +1,16 @@
+diff --git a/node_modules/@react-native-voice/voice/ios/Voice/Voice.m b/node_modules/@react-native-voice/voice/ios/Voice/Voice.m
+index fd9dad8..aa82f64 100644
+--- a/node_modules/@react-native-voice/voice/ios/Voice/Voice.m
++++ b/node_modules/@react-native-voice/voice/ios/Voice/Voice.m
+@@ -153,6 +153,11 @@ - (void) setupAndStartRecognizing:(NSString*)localeStr {
+     // Configure request so that results are returned before audio recording is finished
+     self.recognitionRequest.shouldReportPartialResults = YES;
+ 
++    // Enable automatic punctuation (iOS 16+)
++    if (@available(iOS 16.0, *)) {
++        self.recognitionRequest.addsPunctuation = YES;
++    }
++    
+     if (self.recognitionRequest == nil) {
+         [self sendResult:@{@"code": @"recognition_init"} :nil :nil :nil];
+         [self teardown];

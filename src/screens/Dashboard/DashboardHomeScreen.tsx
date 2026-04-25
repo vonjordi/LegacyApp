@@ -62,7 +62,7 @@ const DashboardHomeScreen = () => {
         <View style={styles.header}>
           <Text style={styles.title}>My Stories</Text>
           <Text style={styles.subtitle}>
-            Preserve your legacy, one story at a time
+            Preserve your letter legacy, one story at a time
           </Text>
         </View>
 
