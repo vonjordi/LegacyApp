@@ -13,4 +13,13 @@
 export const ENV = {
   SUPABASE_URL: 'https://YOUR_PROJECT_REF.supabase.co',
   SUPABASE_ANON_KEY: 'YOUR_ANON_KEY',
+
+  // Google Drive backup (Android primary; iOS uses iCloud by default).
+  // Create OAuth client IDs in Google Cloud Console:
+  // https://console.cloud.google.com/apis/credentials
+  // - WEB_CLIENT_ID is required for server-side ID token verification
+  // - IOS_CLIENT_ID is needed if you want Drive backup on iOS as well
+  // Enable the Google Drive API for the same project.
+  GOOGLE_WEB_CLIENT_ID: '',
+  GOOGLE_IOS_CLIENT_ID: '',
 } as const;
