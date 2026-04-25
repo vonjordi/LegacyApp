@@ -1,7 +1,17 @@
-import React, { createContext, useState, useContext, ReactNode, useEffect } from 'react';
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import React, {
+  createContext,
+  useState,
+  useContext,
+  useEffect,
+  useCallback,
+  ReactNode,
+} from 'react';
+import { v4 as uuidv4 } from 'uuid';
 import { Story, StoryStatus } from '../types';
 import { defaultColorScheme } from '../theme/colors';
+import { useAuth } from './AuthContext';
+import { storyRepository } from '../services/repositories';
+import { migrateLegacyStoriesIfNeeded } from '../services/repositories/legacyMigration';
 
 interface StoryContextType {
   stories: Story[];
@@ -15,107 +25,86 @@ interface StoryContextType {
 
 const StoryContext = createContext<StoryContextType | undefined>(undefined);
 
-const STORAGE_KEY = '@legacyapp_stories';
-
 export const StoryProvider = ({ children }: { children: ReactNode }) => {
+  const { user } = useAuth();
+  const accountId = user?.id ?? null;
   const [stories, setStories] = useState<Story[]>([]);
   const [loading, setLoading] = useState(true);
 
-  // Load stories from AsyncStorage on mount
-  useEffect(() => {
-    loadStoriesFromStorage();
-  }, []);
-
-  // Save stories to AsyncStorage whenever they change
-  useEffect(() => {
-    if (!loading) {
-      saveStoriesToStorage();
+  const refresh = useCallback(async () => {
+    if (!accountId) {
+      setStories([]);
+      setLoading(false);
+      return;
     }
-  }, [stories, loading]);
-
-  const loadStoriesFromStorage = async () => {
+    setLoading(true);
     try {
-      const storiesJson = await AsyncStorage.getItem(STORAGE_KEY);
-      if (storiesJson) {
-        const parsedStories = JSON.parse(storiesJson);
-        // Convert date strings back to Date objects
-        const storiesWithDates = parsedStories.map((story: any) => ({
-          ...story,
-          createdAt: new Date(story.createdAt),
-          updatedAt: new Date(story.updatedAt),
-          lastEditedAt: new Date(story.lastEditedAt),
-        }));
-        setStories(storiesWithDates);
-      }
-    } catch (error) {
-      console.error('Error loading stories:', error);
+      await migrateLegacyStoriesIfNeeded(accountId);
+      const next = await storyRepository.list(accountId);
+      setStories(next);
+    } catch {
+      setStories([]);
     } finally {
       setLoading(false);
     }
-  };
+  }, [accountId]);
 
-  const saveStoriesToStorage = async () => {
-    try {
-      await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(stories));
-    } catch (error) {
-      console.error('Error saving stories:', error);
-    }
-  };
+  useEffect(() => {
+    refresh();
+  }, [refresh]);
 
-  const refreshStories = async () => {
-    setLoading(true);
-    await loadStoriesFromStorage();
-  };
+  const createStory = useCallback(
+    async (templateId?: string, title?: string): Promise<Story> => {
+      if (!accountId) {
+        throw new Error('Not signed in. Cannot create a story.');
+      }
+      const now = new Date();
+      const newStory: Story = {
+        id: uuidv4(),
+        userId: accountId,
+        title: title || 'Untitled Story',
+        content: '',
+        templateId,
+        photos: [],
+        status: StoryStatus.DRAFT,
+        customizations: {
+          colorScheme: defaultColorScheme,
+          fontSize: 'medium',
+        },
+        createdAt: now,
+        updatedAt: now,
+        lastEditedAt: now,
+        wordCount: 0,
+      };
+      await storyRepository.upsert(accountId, newStory);
+      setStories(prev => [newStory, ...prev]);
+      return newStory;
+    },
+    [accountId],
+  );
 
-  const createStory = async (templateId?: string, title?: string): Promise<Story> => {
-    const newStory: Story = {
-      id: `story_${Date.now()}`,
-      userId: '1', // Mock user ID
-      title: title || 'Untitled Story',
-      content: '',
-      templateId: templateId,
-      photos: [],
-      status: StoryStatus.DRAFT,
-      customizations: {
-        colorScheme: defaultColorScheme,
-        fontSize: 'medium',
-      },
-      createdAt: new Date(),
-      updatedAt: new Date(),
-      lastEditedAt: new Date(),
-      wordCount: 0,
-    };
+  const updateStory = useCallback(
+    async (id: string, updates: Partial<Story>): Promise<void> => {
+      if (!accountId) return;
+      const next = await storyRepository.update(accountId, id, updates);
+      setStories(prev => prev.map(s => (s.id === id ? next : s)));
+    },
+    [accountId],
+  );
 
-    setStories(prev => [newStory, ...prev]);
-    return newStory;
-  };
+  const deleteStory = useCallback(
+    async (id: string): Promise<void> => {
+      if (!accountId) return;
+      await storyRepository.delete(accountId, id);
+      setStories(prev => prev.filter(s => s.id !== id));
+    },
+    [accountId],
+  );
 
-  const updateStory = async (id: string, updates: Partial<Story>): Promise<void> => {
-    setStories(prev =>
-      prev.map(story =>
-        story.id === id
-          ? {
-              ...story,
-              ...updates,
-              updatedAt: new Date(),
-              lastEditedAt: new Date(),
-              // Recalculate word count if content changed
-              wordCount: updates.content
-                ? updates.content.trim().split(/\s+/).length
-                : story.wordCount,
-            }
-          : story
-      )
-    );
-  };
-
-  const deleteStory = async (id: string): Promise<void> => {
-    setStories(prev => prev.filter(story => story.id !== id));
-  };
-
-  const getStory = (id: string): Story | undefined => {
-    return stories.find(story => story.id === id);
-  };
+  const getStory = useCallback(
+    (id: string): Story | undefined => stories.find(s => s.id === id),
+    [stories],
+  );
 
   return (
     <StoryContext.Provider
@@ -126,9 +115,8 @@ export const StoryProvider = ({ children }: { children: ReactNode }) => {
         updateStory,
         deleteStory,
         getStory,
-        refreshStories,
-      }}
-    >
+        refreshStories: refresh,
+      }}>
       {children}
     </StoryContext.Provider>
   );
