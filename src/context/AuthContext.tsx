@@ -4,17 +4,26 @@ import React, {
   useContext,
   useEffect,
   useCallback,
+  useRef,
   ReactNode,
 } from 'react';
 import { Alert } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import ReactNativeBiometrics, { BiometryTypes } from 'react-native-biometrics';
 import { User } from '../types';
+import {
+  signupWithEmail,
+  loginWithEmail,
+  logout as authLogout,
+  getCurrentUser,
+  patchCurrentUser,
+  onAuthChange,
+} from '../services/auth/authService';
+import { supabase } from '../services/supabase/client';
 
 const rnBiometrics = new ReactNativeBiometrics();
 
 const STORAGE_KEYS = {
-  USER_SESSION: '@legacy_user_session',
   BIOMETRIC_ENABLED: '@legacy_biometric_enabled',
 };
 
@@ -27,7 +36,7 @@ interface AuthContextType {
   biometryType: string | null;
   login: (email: string, password: string) => Promise<void>;
   signup: (name: string, email: string, password: string) => Promise<void>;
-  logout: () => void;
+  logout: () => Promise<void>;
   biometricLogin: () => Promise<void>;
   enableBiometrics: () => Promise<void>;
   disableBiometrics: () => Promise<void>;
@@ -44,63 +53,61 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [isBiometricEnabled, setIsBiometricEnabled] = useState(false);
   const [biometryType, setBiometryType] = useState<string | null>(null);
 
-  // Check biometric availability and restore session on mount
+  // When biometric login is enabled and we boot with an existing session,
+  // we keep `user` null until biometric prompt succeeds. The session itself
+  // remains live in Supabase (keychain-backed), so once the prompt passes
+  // we populate `user` from getCurrentUser() — no re-auth round trip.
+  const sessionGatedByBiometric = useRef(false);
+
   useEffect(() => {
+    let unsubscribe: (() => void) | undefined;
+
     const init = async () => {
       try {
-        // Check biometric sensor
         const { available, biometryType: type } =
           await rnBiometrics.isSensorAvailable();
         setIsBiometricAvailable(available);
-        if (type === BiometryTypes.FaceID) {
-          setBiometryType('Face ID');
-        } else if (type === BiometryTypes.TouchID) {
-          setBiometryType('Touch ID');
-        } else if (type === BiometryTypes.Biometrics) {
-          setBiometryType('Biometrics');
-        }
+        if (type === BiometryTypes.FaceID) setBiometryType('Face ID');
+        else if (type === BiometryTypes.TouchID) setBiometryType('Touch ID');
+        else if (type === BiometryTypes.Biometrics) setBiometryType('Biometrics');
 
-        // Check if biometric login is enabled
         const biometricFlag = await AsyncStorage.getItem(
           STORAGE_KEYS.BIOMETRIC_ENABLED,
         );
-        setIsBiometricEnabled(biometricFlag === 'true');
+        const biometricOn = biometricFlag === 'true';
+        setIsBiometricEnabled(biometricOn);
 
-        // Restore saved session
-        const savedSession = await AsyncStorage.getItem(
-          STORAGE_KEYS.USER_SESSION,
-        );
-        if (savedSession) {
-          const parsed = JSON.parse(savedSession);
-          parsed.createdAt = new Date(parsed.createdAt);
-          parsed.updatedAt = new Date(parsed.updatedAt);
-          if (parsed.dateOfBirth) {
-            parsed.dateOfBirth = new Date(parsed.dateOfBirth);
-          }
-          setUser(parsed);
+        const restored = await getCurrentUser();
+        if (restored && biometricOn) {
+          sessionGatedByBiometric.current = true;
+        } else if (restored) {
+          setUser(restored);
         }
+
+        unsubscribe = onAuthChange(nextUser => {
+          if (sessionGatedByBiometric.current && nextUser) {
+            // Don't populate user until biometric unlocks; leave the gate.
+            return;
+          }
+          setUser(nextUser);
+        });
       } catch {
-        // Ignore storage errors on init
+        // Network/keychain errors during init shouldn't block app launch.
       } finally {
         setIsLoading(false);
       }
     };
-    init();
-  }, []);
 
-  const saveSession = async (userData: User) => {
-    await AsyncStorage.setItem(
-      STORAGE_KEYS.USER_SESSION,
-      JSON.stringify(userData),
-    );
-  };
+    init();
+    return () => {
+      unsubscribe?.();
+    };
+  }, []);
 
   const enableBiometrics = useCallback(async () => {
     try {
       const { keysExist } = await rnBiometrics.biometricKeysExist();
-      if (!keysExist) {
-        await rnBiometrics.createKeys();
-      }
+      if (!keysExist) await rnBiometrics.createKeys();
       await AsyncStorage.setItem(STORAGE_KEYS.BIOMETRIC_ENABLED, 'true');
       setIsBiometricEnabled(true);
     } catch {
@@ -125,110 +132,90 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
           `Sign in faster next time with ${biometryType || 'biometrics'}.`,
           [
             { text: 'Not Now', style: 'cancel' },
-            {
-              text: 'Enable',
-              onPress: () => enableBiometrics(),
-            },
+            { text: 'Enable', onPress: () => enableBiometrics() },
           ],
         );
       }, 500);
     }
   }, [isBiometricAvailable, isBiometricEnabled, biometryType, enableBiometrics]);
 
-  const login = async (email: string, _password: string) => {
-    // Mock authentication - In production, this would call your API
-    await new Promise(resolve => setTimeout(resolve, 1000));
+  const login = useCallback(
+    async (email: string, password: string) => {
+      const next = await loginWithEmail(email, password);
+      sessionGatedByBiometric.current = false;
+      setUser(next);
+      promptBiometricEnrollment();
+    },
+    [promptBiometricEnrollment],
+  );
 
-    const mockUser: User = {
-      id: '1',
-      name: 'John Doe',
-      email: email,
-      avatar: 'https://via.placeholder.com/150',
-      isPremium: false,
-      createdAt: new Date(),
-      updatedAt: new Date(),
-    };
+  const signup = useCallback(
+    async (name: string, email: string, password: string) => {
+      const next = await signupWithEmail(name, email, password);
+      sessionGatedByBiometric.current = false;
+      setUser(next);
+      promptBiometricEnrollment();
+    },
+    [promptBiometricEnrollment],
+  );
 
-    setUser(mockUser);
-    await saveSession(mockUser);
-    promptBiometricEnrollment();
-  };
-
-  const signup = async (name: string, email: string, _password: string) => {
-    // Mock signup - In production, this would call your API
-    await new Promise(resolve => setTimeout(resolve, 1000));
-
-    const mockUser: User = {
-      id: '1',
-      name: name,
-      email: email,
-      avatar: 'https://via.placeholder.com/150',
-      isPremium: false,
-      createdAt: new Date(),
-      updatedAt: new Date(),
-    };
-
-    setUser(mockUser);
-    await saveSession(mockUser);
-    promptBiometricEnrollment();
-  };
-
-  const biometricLogin = async () => {
+  const biometricLogin = useCallback(async () => {
     try {
       const { success } = await rnBiometrics.simplePrompt({
         promptMessage: 'Sign in to LetterLegacy',
         cancelButtonText: 'Cancel',
       });
-
-      if (success) {
-        const savedSession = await AsyncStorage.getItem(
-          STORAGE_KEYS.USER_SESSION,
+      if (!success) return;
+      const restored = await getCurrentUser();
+      if (restored) {
+        sessionGatedByBiometric.current = false;
+        setUser(restored);
+      } else {
+        Alert.alert(
+          'No Saved Session',
+          'Please sign in with your email and password first.',
         );
-        if (savedSession) {
-          const parsed = JSON.parse(savedSession);
-          parsed.createdAt = new Date(parsed.createdAt);
-          parsed.updatedAt = new Date(parsed.updatedAt);
-          if (parsed.dateOfBirth) {
-            parsed.dateOfBirth = new Date(parsed.dateOfBirth);
-          }
-          setUser(parsed);
-        } else {
-          Alert.alert(
-            'No Saved Session',
-            'Please sign in with your email and password first.',
-          );
-        }
       }
     } catch {
-      // User cancelled or biometric failed
+      // User cancelled or biometric failed.
     }
-  };
+  }, []);
 
-  const updateUser = async (updates: Partial<User>) => {
-    if (!user) return;
-    const updatedUser: User = {
-      ...user,
-      ...updates,
-      updatedAt: new Date(),
-    };
-    setUser(updatedUser);
-    await saveSession(updatedUser);
-  };
+  const updateUser = useCallback(async (updates: Partial<User>) => {
+    const next = await patchCurrentUser({
+      name: updates.name,
+      avatar: updates.avatar,
+      bio: updates.bio,
+      dateOfBirth: updates.dateOfBirth,
+      isPremium: updates.isPremium,
+    });
+    setUser(next);
+  }, []);
 
-  const logout = () => {
+  const logout = useCallback(async () => {
+    await authLogout();
+    sessionGatedByBiometric.current = false;
     setUser(null);
-    // Keep session in storage so biometric login can restore it next time
-  };
+  }, []);
 
-  const deleteAccount = async () => {
-    setUser(null);
+  const deleteAccount = useCallback(async () => {
+    // Removing the auth.users row requires admin privileges (service_role key)
+    // and so must run server-side via a Supabase Edge Function. Until that
+    // function is deployed we delete the profile row + sign out + clear local
+    // biometric flag, which removes all client-visible state.
+    const { data } = await supabase.auth.getUser();
+    if (data.user) {
+      await supabase.from('profiles').delete().eq('id', data.user.id);
+    }
+    await authLogout();
     await AsyncStorage.multiRemove([
-      STORAGE_KEYS.USER_SESSION,
       STORAGE_KEYS.BIOMETRIC_ENABLED,
       '@legacyapp_stories',
     ]);
     setIsBiometricEnabled(false);
-  };
+    sessionGatedByBiometric.current = false;
+    setUser(null);
+  }, []);
 
   return (
     <AuthContext.Provider

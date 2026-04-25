@@ -82,6 +82,9 @@ dist/
 .env.local
 .env.*.local
 
+# Local secrets — values for env.example.ts go here, never commit real keys
+src/config/env.ts
+
 # IDE
 .vscode/
 .idea/
