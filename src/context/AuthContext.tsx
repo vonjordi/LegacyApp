@@ -20,12 +20,13 @@ import {
   onAuthChange,
 } from '../services/auth/authService';
 import { supabase } from '../services/supabase/client';
+import { FLAGS, secureFlags } from '../services/security/secureFlags';
 
 const rnBiometrics = new ReactNativeBiometrics();
 
-const STORAGE_KEYS = {
-  BIOMETRIC_ENABLED: '@legacy_biometric_enabled',
-};
+// Legacy AsyncStorage key — read-only, used to migrate the flag into the
+// keychain on first run after upgrading. Once migrated, never written again.
+const LEGACY_BIOMETRIC_KEY = '@legacy_biometric_enabled';
 
 interface AuthContextType {
   user: User | null;
@@ -71,10 +72,14 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         else if (type === BiometryTypes.TouchID) setBiometryType('Touch ID');
         else if (type === BiometryTypes.Biometrics) setBiometryType('Biometrics');
 
-        const biometricFlag = await AsyncStorage.getItem(
-          STORAGE_KEYS.BIOMETRIC_ENABLED,
-        );
-        const biometricOn = biometricFlag === 'true';
+        // One-time migration: legacy AsyncStorage flag → keychain
+        const legacyFlag = await AsyncStorage.getItem(LEGACY_BIOMETRIC_KEY);
+        if (legacyFlag !== null) {
+          await secureFlags.set(FLAGS.BIOMETRIC_ENABLED, legacyFlag === 'true');
+          await AsyncStorage.removeItem(LEGACY_BIOMETRIC_KEY);
+        }
+
+        const biometricOn = await secureFlags.get(FLAGS.BIOMETRIC_ENABLED);
         setIsBiometricEnabled(biometricOn);
 
         const restored = await getCurrentUser();
@@ -108,7 +113,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     try {
       const { keysExist } = await rnBiometrics.biometricKeysExist();
       if (!keysExist) await rnBiometrics.createKeys();
-      await AsyncStorage.setItem(STORAGE_KEYS.BIOMETRIC_ENABLED, 'true');
+      await secureFlags.set(FLAGS.BIOMETRIC_ENABLED, true);
       setIsBiometricEnabled(true);
     } catch {
       Alert.alert('Error', 'Could not enable biometric login.');
@@ -117,7 +122,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
   const disableBiometrics = useCallback(async () => {
     try {
-      await AsyncStorage.setItem(STORAGE_KEYS.BIOMETRIC_ENABLED, 'false');
+      await secureFlags.set(FLAGS.BIOMETRIC_ENABLED, false);
       setIsBiometricEnabled(false);
     } catch {
       Alert.alert('Error', 'Could not disable biometric login.');
@@ -208,10 +213,8 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       await supabase.from('profiles').delete().eq('id', data.user.id);
     }
     await authLogout();
-    await AsyncStorage.multiRemove([
-      STORAGE_KEYS.BIOMETRIC_ENABLED,
-      '@legacyapp_stories',
-    ]);
+    await secureFlags.clear(FLAGS.BIOMETRIC_ENABLED);
+    await AsyncStorage.multiRemove([LEGACY_BIOMETRIC_KEY, '@legacyapp_stories']);
     setIsBiometricEnabled(false);
     sessionGatedByBiometric.current = false;
     setUser(null);

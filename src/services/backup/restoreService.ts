@@ -19,6 +19,7 @@ import {
 } from '../assets/assetSandbox';
 import { md5OfFile, md5OfString } from './checksums';
 import { BackupManifest, MANIFEST_SCHEMA_VERSION } from './types';
+import { takeSafetySnapshot } from './safetyBackup';
 
 export interface RestoreOptions {
   /** Defaults to the platform default provider. */
@@ -31,12 +32,20 @@ export interface RestoreOptions {
    * existing rows — used to prevent surprise overwrites.
    */
   replaceExisting?: boolean;
+  /**
+   * If true (default), take a local safety snapshot before applying the
+   * restore so the user can revert via restoreSafetySnapshot() if they
+   * dislike the result. Only the apply phase needs this — staging failures
+   * never touch live data.
+   */
+  takeSafetyBackup?: boolean;
 }
 
 export interface RestoreResult {
   generationId: string;
   storyCount: number;
   assetCount: number;
+  safetySnapshotId: string | null;
 }
 
 export class RestoreFailureError extends Error {
@@ -169,6 +178,21 @@ export async function restoreFromCloud(
       throw new RestoreFailureError(stagingFailures);
     }
 
+    // Take a local safety snapshot before any live mutation so the user can
+    // revert. This runs *after* staging passes so we don't snapshot when the
+    // restore was going to abort anyway.
+    let safetySnapshotId: string | null = null;
+    if (options.takeSafetyBackup !== false) {
+      try {
+        const snap = await takeSafetySnapshot(accountId);
+        safetySnapshotId = snap.snapshotId;
+      } catch {
+        // A safety-backup failure shouldn't block restore — the user already
+        // explicitly chose to restore — but we surface it via the result.
+        safetySnapshotId = null;
+      }
+    }
+
     // ---- 4. Apply: move staged photos into the live sandbox
     const sandboxRoot = getAccountSandboxRoot(accountId);
     if (!(await RNFS.exists(sandboxRoot))) await RNFS.mkdir(sandboxRoot);
@@ -210,6 +234,7 @@ export async function restoreFromCloud(
       generationId,
       storyCount: stories.length,
       assetCount: stagedPhotoPaths.size,
+      safetySnapshotId,
     };
   } finally {
     // Always clean staging — even on success.
