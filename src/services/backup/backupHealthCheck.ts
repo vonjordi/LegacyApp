@@ -1,6 +1,6 @@
 import { Platform } from 'react-native';
 import { getCurrentUser } from '../auth/authService';
-import { getDefaultCloudProvider } from '../cloud/cloudServiceFactory';
+import { getChosenProvider } from './backupSettings';
 import { CloudStorageProvider } from '../cloud/types';
 import {
   manifestPath,
@@ -76,7 +76,7 @@ export async function checkLatestBackupHealth(
   }
 
   const accountId = user.id;
-  const provider = options.provider ?? getDefaultCloudProvider();
+  const provider = options.provider ?? (await getChosenProvider(accountId));
   const issues: BackupHealthIssue[] = [];
 
   // 1. Pointer

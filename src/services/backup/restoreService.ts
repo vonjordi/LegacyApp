@@ -6,7 +6,7 @@ import { defaultColorScheme } from '../../theme/colors';
 import { storyRepository } from '../repositories';
 import { getCurrentUser } from '../auth/authService';
 import { CloudStorageProvider } from '../cloud/types';
-import { getDefaultCloudProvider } from '../cloud/cloudServiceFactory';
+import { getChosenProvider } from './backupSettings';
 import {
   manifestPath,
   photoPath,
@@ -89,7 +89,7 @@ export async function restoreFromCloud(
   if (!user) throw new Error('Not signed in. Sign in before running a restore.');
   const accountId = user.id;
 
-  const provider = options.provider ?? getDefaultCloudProvider();
+  const provider = options.provider ?? (await getChosenProvider(accountId));
   if (!(await provider.isAvailable())) await provider.authenticate();
 
   // ---- 1. Resolve generation

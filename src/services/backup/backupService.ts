@@ -3,7 +3,7 @@ import { Platform } from 'react-native';
 import { storyRepository } from '../repositories';
 import { getCurrentUser } from '../auth/authService';
 import { CloudStorageProvider } from '../cloud/types';
-import { getDefaultCloudProvider } from '../cloud/cloudServiceFactory';
+import { getChosenProvider } from './backupSettings';
 import {
   generationDir,
   generationsDir,
@@ -59,7 +59,7 @@ export async function createBackup(
   if (!user) throw new Error('Not signed in. Sign in before running a backup.');
   const accountId = user.id;
 
-  const provider = options.provider ?? getDefaultCloudProvider();
+  const provider = options.provider ?? (await getChosenProvider(accountId));
   if (!(await provider.isAvailable())) {
     await provider.authenticate();
   }
@@ -138,7 +138,7 @@ export async function readLatestPointer(
   accountId: string,
   options: { provider?: CloudStorageProvider } = {},
 ): Promise<LatestPointer | null> {
-  const provider = options.provider ?? getDefaultCloudProvider();
+  const provider = options.provider ?? (await getChosenProvider(accountId));
   if (!(await provider.exists(pointerPath(accountId)))) return null;
   const text = await provider.readText(pointerPath(accountId));
   try {
@@ -153,7 +153,7 @@ export async function readManifest(
   generationId: string,
   options: { provider?: CloudStorageProvider } = {},
 ): Promise<BackupManifest> {
-  const provider = options.provider ?? getDefaultCloudProvider();
+  const provider = options.provider ?? (await getChosenProvider(accountId));
   const text = await provider.readText(manifestPath(accountId, generationId));
   return JSON.parse(text) as BackupManifest;
 }

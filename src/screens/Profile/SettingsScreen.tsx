@@ -25,6 +25,14 @@ import {
   checkLatestBackupHealth,
   type BackupHealth,
 } from '../../services/backup/backupHealthCheck';
+import {
+  getChosenProviderId,
+  setChosenProviderId,
+} from '../../services/backup/backupSettings';
+import {
+  listAvailableProviders,
+  type ProviderId,
+} from '../../services/cloud/cloudServiceFactory';
 
 const APP_VERSION = '1.0';
 const BUILD_NUMBER = '2';
@@ -33,6 +41,7 @@ type FontSize = 'small' | 'medium' | 'large';
 
 const SettingsScreen = () => {
   const {
+    user,
     isBiometricAvailable,
     isBiometricEnabled,
     biometryType,
@@ -50,8 +59,11 @@ const SettingsScreen = () => {
     'idle',
   );
   const [backupHealth, setBackupHealth] = useState<BackupHealth | null>(null);
+  const [chosenProvider, setChosenProvider] = useState<ProviderId | null>(null);
 
   const cloudAvailable = Platform.OS !== 'web';
+  const providerCatalog = cloudAvailable ? listAvailableProviders() : [];
+  const showsProviderPicker = cloudAvailable && providerCatalog.length > 1;
 
   const refreshBackupHealth = useCallback(async () => {
     if (!cloudAvailable) return;
@@ -66,6 +78,37 @@ const SettingsScreen = () => {
   useEffect(() => {
     refreshBackupHealth();
   }, [refreshBackupHealth]);
+
+  useEffect(() => {
+    if (!cloudAvailable || !user) {
+      setChosenProvider(null);
+      return;
+    }
+    getChosenProviderId(user.id).then(setChosenProvider).catch(() => {});
+  }, [cloudAvailable, user]);
+
+  const handleChooseProvider = () => {
+    if (!user) return;
+    const buttons = providerCatalog.map(p => ({
+      text:
+        p.displayName +
+        (p.id === chosenProvider ? '  ✓' : '') +
+        (!p.isAvailable ? ' (not configured)' : ''),
+      onPress: async () => {
+        if (!p.isAvailable) {
+          Alert.alert('Not configured', p.unavailableReason ?? '');
+          return;
+        }
+        await setChosenProviderId(user.id, p.id);
+        setChosenProvider(p.id);
+        await refreshBackupHealth();
+      },
+    }));
+    Alert.alert('Backup destination', 'Where should backups be stored?', [
+      ...buttons,
+      { text: 'Cancel', style: 'cancel' },
+    ]);
+  };
 
   const handleBiometricToggle = async (value: boolean) => {
     if (value) {
@@ -277,13 +320,35 @@ const SettingsScreen = () => {
         <>
           <Text style={styles.sectionHeader}>BACKUP & RESTORE</Text>
           <View style={styles.section}>
+            {showsProviderPicker && (
+              <TouchableOpacity style={styles.row} onPress={handleChooseProvider}>
+                <Icon name="cloud-outline" size={22} color={colors.primary} />
+                <Text style={styles.rowLabel}>Backup destination</Text>
+                <Text style={styles.rowValue}>
+                  {providerCatalog.find(p => p.id === chosenProvider)?.displayName ??
+                    'Choose…'}
+                </Text>
+                <Icon
+                  name="chevron-forward"
+                  size={20}
+                  color={colors.textSecondary}
+                  style={{ marginLeft: spacing.sm }}
+                />
+              </TouchableOpacity>
+            )}
             <TouchableOpacity
               style={styles.row}
               onPress={handleBackupNow}
               disabled={backupBusy !== 'idle'}>
               <Icon name="cloud-upload-outline" size={22} color={colors.primary} />
               <Text style={styles.rowLabel}>
-                {Platform.OS === 'ios' ? 'Back up to iCloud' : 'Back up to Google Drive'}
+                {chosenProvider === 'gdrive'
+                  ? 'Back up to Google Drive'
+                  : chosenProvider === 'icloud'
+                    ? 'Back up to iCloud'
+                    : Platform.OS === 'ios'
+                      ? 'Back up to iCloud'
+                      : 'Back up to Google Drive'}
               </Text>
               {backupBusy === 'backing-up' ? (
                 <ActivityIndicator size="small" color={colors.primary} />
